@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Bel Otomatis Bengkel TKR - SMK KBM</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0f172a;
+        }
+        .font-digital {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .glow-active {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+            border-color: #3b82f6;
+        }
+        /* Custom scrollbar for log viewer */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col selection:bg-blue-500 selection:text-white">
+
+    <!-- Header Section -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="bg-gradient-to-tr from-blue-700 to-blue-500 p-3 rounded-xl text-white shadow-lg shadow-blue-500/20">
+                    <i class="fa-solid fa-wrench text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight text-white">SMK KARYA BAHANA MANDIRI</h1>
+                    <p class="text-xs text-blue-400 font-semibold uppercase tracking-wider">Sistem Bel Otomatis Bengkel TKR</p>
+                </div>
+            </div>
+            
+            <!-- System Controls & Indicators -->
+            <div class="flex flex-wrap items-center justify-center gap-4">
+                <!-- Enable Audio Prompt Button (For Browser Autoplay Policy) -->
+                <button id="enableAudioBtn" onclick="initAudioContext()" class="hidden flex items-center gap-2 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 px-3 py-1.5 rounded-full border border-amber-500/40 text-xs font-bold transition animate-pulse">
+                    <i class="fa-solid fa-volume-xmark"></i> Klik untuk Aktifkan Audio
+                </button>
+
+                <!-- System Active Badge -->
+                <div id="statusBadge" class="flex items-center gap-2 bg-emerald-500/10 text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-500/20 text-xs font-bold">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                    <span id="statusBadgeText">SISTEM AKTIF (OTOMATIS)</span>
+                </div>
+
+                <!-- Volume Control -->
+                <div class="flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700">
+                    <i id="volumeIcon" class="fa-solid fa-volume-high text-slate-400 text-xs"></i>
+                    <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.8" oninput="updateVolumeLabel()" class="w-20 h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500" title="Atur Volume Suara">
+                    <span id="volumeValue" class="text-[11px] font-mono text-slate-400 w-8">80%</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- LEFT COLUMN: CLOCK, DUTY WIDGET & LOGS -->
+        <div class="space-y-6 lg:col-span-1">
+            
+            <!-- Realtime Clock Widget -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden group">
+                <div class="absolute -top-10 -right-10 w-36 h-36 bg-blue-600/10 rounded-full blur-3xl group-hover:bg-blue-500/20 transition duration-500"></div>
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-bold tracking-wider text-slate-400 uppercase flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock text-blue-500"></i> Waktu Real-Time
+                    </span>
+                    <span id="currentDayName" class="bg-blue-500/20 text-blue-300 text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-wide border border-blue-500/30">
+                        HARI
+                    </span>
+                </div>
+                <div class="text-center py-2">
+                    <div id="liveClock" class="font-digital text-5xl font-black text-blue-400 tracking-wider drop-shadow-[0_0_12px_rgba(59,130,246,0.3)]">
+                        00:00:00
+                    </div>
+                    <div id="liveDate" class="text-sm text-slate-400 mt-2 font-medium">
+                        -
+                    </div>
+                </div>
+                <div id="nextBellInfo" class="mt-4 pt-3 border-t border-slate-800/80 text-xs flex justify-between items-center text-slate-400">
+                    <span>Jadwal Berikutnya:</span>
+                    <span id="nextBellText" class="font-bold text-amber-400">-</span>
+                </div>
+            </div>
+
+            <!-- Dynamic Duty Schedule Widget (Piket Hari Ini) -->
+            <div id="piketWidget" class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 shadow-xl relative">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-broom text-amber-500"></i>
+                        Piket Bengkel <span id="piketDayHeader">Hari Ini</span>
+                    </h3>
+                    <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded border border-slate-700">Otomatis</span>
+                </div>
+
+                <div id="noPiketAlert" class="hidden text-center py-6 text-slate-500 text-sm">
+                    <i class="fa-solid fa-mug-hot text-2xl mb-2 block text-slate-600"></i>
+                    Hari Minggu - Bengkel Libur Operasional
+                </div>
+
+                <div id="piketContent" class="space-y-4">
+                    <div>
+                        <span class="text-xs text-slate-500 block mb-1 font-semibold">Daftar Kelas Bertugas</span>
+                        <div id="piketKelas" class="text-base font-bold text-slate-100 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+                            -
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-xs text-slate-500 block mb-1 font-semibold">Guru Instruktur Pendamping</span>
+                        <div id="piketGuru" class="text-sm font-semibold text-blue-300 flex items-center gap-2 bg-blue-950/30 p-2.5 rounded-lg border border-blue-900/30">
+                            <i class="fa-solid fa-user-tie text-blue-400"></i>
+                            <span id="piketGuruName">-</span>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed">
+                        <span class="font-bold text-amber-400 block mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-circle-info"></i> Aturan Kebersihan Bengkel TKR:
+                        </span>
+                        Area bengkel bersih total, peralatan tersusun rapi di toolboard, sampah dalam/luar area disapu dan dibuang ke tempat sampah.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Announcement Log & History Viewer -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col h-80">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center justify-between">
+                    <span><i class="fa-solid fa-clock-rotate-left mr-2 text-blue-500"></i>Log Riwayat Bel</span>
+                    <button onclick="clearLogs()" class="text-[11px] text-slate-500 hover:text-slate-300 transition flex items-center gap-1">
+                        <i class="fa-solid fa-trash-can"></i> Bersihkan
+                    </button>
+                </h3>
+                <div id="bellLogs" class="space-y-2 overflow-y-auto flex-grow pr-1 text-xs">
+                    <div class="text-slate-500 text-center py-8 italic">Belum ada riwayat bunyi bel.</div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CENTER & RIGHT COLUMN: DAILY SCHEDULE TABLE & MANUAL TRIGGERS -->
+        <div class="lg:col-span-2 space-y-6">
+            
+            <!-- Operational Schedule Board -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+                <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-slate-950">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-100 flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-days text-blue-500"></i> Jadwal Bel & Pengumuman Harian
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Pelajaran Produktif Bengkel TKR (Senin - Sabtu)</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="scheduleDayFilter" class="text-xs text-slate-400 font-medium">Filter Hari:</label>
+                        <select id="scheduleDayFilter" onchange="onDayFilterChange()" class="bg-slate-800 border border-slate-700 text-xs text-slate-100 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold cursor-pointer">
+                            <option value="Senin">Senin</option>
+                            <option value="Selasa">Selasa</option>
+                            <option value="Rabu">Rabu</option>
+                            <option value="Kamis">Kamis</option>
+                            <option value="Jumat">Jumat</option>
+                            <option value="Sabtu">Sabtu</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-950/70 text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-slate-800">
+                                <th class="py-3 px-4">Waktu</th>
+                                <th class="py-3 px-4">Bunyi Bel</th>
+                                <th class="py-3 px-4">Pengumuman & Keterangan Schedule</th>
+                                <th class="py-3 px-4 text-center">Aksi Uji</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleTableBody" class="divide-y divide-slate-800/60 text-xs">
+                            <!-- Dynamic Table Rows generated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="p-4 bg-slate-950/50 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] text-slate-500">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-graduation-cap text-blue-500"></i> Tahun Pelajaran: 2026/2027</span>
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-user-tie text-emerald-500"></i> Kepala Sekolah: <strong>Rachmat Prayono, S.Pd.I, Gr.</strong></span>
+                </div>
+            </div>
+
+            <!-- Manual Testing & Quick Trigger Console -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-gamepad text-blue-500"></i> Uji Coba Pengumuman & Nada Bel Manual
+                    </h3>
+                    <span class="text-[10px] text-slate-500">Mode Manual / Simulasi</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    
+                    <button onclick="triggerBellTest('normal_bell', 1)" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-blue-500/10 text-blue-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-bell"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Bel Kring Pendek (1x)</span>
+                            <span class="text-[10px] text-slate-400">Efek getar logam 1.2s</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerBellTest('long_bell', 2)" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-blue-500/10 text-blue-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-bell-concierge"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Bel Kring Sedang (2x)</span>
+                            <span class="text-[10px] text-slate-400">Efek getar logam 2.5s</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerBellTest('extra_long_bell', 3)" class="flex items-center gap-3 p-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-amber-500/20 text-amber-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-bullhorn"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block">Bel Kring Super (3x)</span>
+                            <span class="text-[10px] text-amber-400/80">Efek getar logam 5.0s</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('mbg_mulai')" class="flex items-center gap-3 p-3 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-emerald-500/20 text-emerald-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-utensils"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block">MBG Mulai (11.20)</span>
+                            <span class="text-[10px] text-emerald-400/80">Pengumpulan Ompreng (3x)</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('mbg_selesai')" class="flex items-center gap-3 p-3 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-teal-500/20 text-teal-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-box-archive"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block">MBG Selesai (11.45)</span>
+                            <span class="text-[10px] text-teal-400/80">Selesai Makan & Kumpul Ompreng</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('upacara_senin')" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-red-500/10 text-red-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-flag"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Upacara Bendera (Senin)</span>
+                            <span class="text-[10px] text-slate-400">06.45 (ID 2x, EN 1x)</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('masuk_bengkel_senin')" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-amber-500/10 text-amber-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-door-closed"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Masuk Senin (08.20)</span>
+                            <span class="text-[10px] text-slate-400">Masuk Tertib (ID 2x, EN 1x)</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('istirahat_1')" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-cookie-bite"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Pengumuman Istirahat</span>
+                            <span class="text-[10px] text-slate-400">09.35 (ID 2x, EN 1x)</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('sholat_zuhur')" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-emerald-500/10 text-emerald-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-mosque"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Sholat Zuhur / Jumat</span>
+                            <span class="text-[10px] text-slate-400">11.45 (ID 2x, EN 1x)</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('piket')" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-orange-500/10 text-orange-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-broom"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Piket & Kebersihan</span>
+                            <span class="text-[10px] text-slate-400">Sesuai Filter Hari (ID 2x, EN 1x)</span>
+                        </div>
+                    </button>
+
+                    <button onclick="triggerAnnounceTest('pulang')" class="flex items-center gap-3 p-3 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-700/70 text-left transition active:scale-95 group">
+                        <div class="p-2.5 bg-purple-500/10 text-purple-400 rounded-lg group-hover:scale-110 transition">
+                            <i class="fa-solid fa-person-walking-arrow-right"></i>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-xs block text-slate-200">Pengumuman Pulang</span>
+                            <span class="text-[10px] text-slate-400">Selesai Belajar (ID 1x, EN 1x)</span>
+                        </div>
+                    </button>
+
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Notification Toast Banner -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 max-w-sm bg-slate-800 border border-blue-500/50 text-white px-4 py-3 rounded-xl shadow-2xl transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none z-50 flex items-center gap-3">
+        <div id="toastIcon" class="p-2 bg-blue-500/20 text-blue-400 rounded-lg">
+            <i class="fa-solid fa-bell"></i>
+        </div>
+        <div>
+            <h4 id="toastTitle" class="font-bold text-xs">Pemberitahuan Bel</h4>
+            <p id="toastMessage" class="text-[11px] text-slate-300">Bel otomatis telah berbunyi.</p>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-950 py-4 mt-auto text-center text-xs text-slate-500">
+        <p>&copy; 2026 SMK Karya Bahana Mandiri Kota Bekasi. Program Keahlian Teknik Kendaraan Ringan (TKR). Ditandatangani Kepala Sekolah Rachmat Prayono, S.Pd.I, Gr.</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Global State & Audio Context setup
+        let audioCtx = null;
+        let lastTriggeredMinute = -1;
+        const synth = window.speechSynthesis;
+
+        // Daily Duty (Piket) Master Data
+        const piketSchedule = {
+            "Senin": {
+                kelas: "XI TKR 3 & XII TKR 7",
+                guru: "Bapak Firmansyah",
+                petugasMBG: "XI TKR 3 & XII TKR 7"
+            },
+            "Selasa": {
+                kelas: "XI TKR 1, XI TKR 4 & X TKR 6",
+                guru: "Bapak Adhit, Bapak Deva dan Bapak Firmansyah",
+                petugasMBG: "XI TKR 1 & XI TKR 4"
+            },
+            "Rabu": {
+                kelas: "X TKR 1 & XI TKR 5",
+                guru: "Bapak Adhit dan Bapak Firmansyah",
+                petugasMBG: "X TKR 1 & XI TKR 5"
+            },
+            "Kamis": {
+                kelas: "XII TKR 7, XI TKR 6 & X TKR 2",
+                guru: "Bapak Adhit, Bapak Firmansyah dan Bapak Zulham",
+                petugasMBG: "XI TKR 6 & X TKR 2"
+            },
+            "Jumat": {
+                kelas: "XI TKR 7 & X TKR 3",
+                guru: "Bapak Deva dan Bapak Zulham",
+                petugasMBG: "XI TKR 7 & X TKR 3"
+            },
+            "Sabtu": {
+                kelas: "XI TKR 2 & X TKR 4",
+                guru: "Bapak Firmansyah dan Bapak Deva",
+                petugasMBG: "Tidak Ada (Program MBG Senin-Jumat)"
+            },
+            "Minggu": {
+                kelas: "Libur Operasional",
+                guru: "-",
+                petugasMBG: "-"
+            }
+        };
+
+        // Schedule Master Array
+        const timeSchedule = [
+            // HARI SENIN SPECIFIC
+            {
+                time: "06:45",
+                desc: "Persiapan Upacara Bendera (Khusus Hari Senin - Siswa Berorientasi Lapangan)",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "upacara_senin",
+                showOnDays: ["Senin"]
+            },
+            {
+                time: "08:20",
+                desc: "Waktu Masuk Bengkel TKR (Upacara Selesai - Masuk Tertib & Toleransi 5 Menit)",
+                bellType: "extra_long_bell",
+                bellCount: 3,
+                announcementKey: "masuk_bengkel_senin",
+                showOnDays: ["Senin"]
+            },
+
+            // HARI SELASA - SABTU SPECIFIC
+            {
+                time: "06:50",
+                desc: "Persiapan Masuk Bengkel (Akan dimulai 5 Menit lagi)",
+                bellType: "long_bell",
+                bellCount: 1,
+                announcementKey: "masuk_5min",
+                showOnDays: ["Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+            },
+            {
+                time: "07:00",
+                desc: "Waktu Masuk Bengkel TKR SMK Karya Bahana Mandiri",
+                bellType: "extra_long_bell",
+                bellCount: 3,
+                announcementKey: "masuk_bengkel",
+                showOnDays: ["Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+            },
+
+            // GENERAL ISTIRAHAT 1 (SEMUA HARI)
+            {
+                time: "09:35",
+                desc: "Istirahat Siswa / Siswi (Sambil Menjaga Kebersihan Bengkel)",
+                bellType: "extra_long_bell",
+                bellCount: 2,
+                announcementKey: "istirahat_1",
+                showOnDays: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+            },
+            {
+                time: "10:05",
+                desc: "Selesai Istirahat, Masuk Kembali ke Bengkel TKR",
+                bellType: "extra_long_bell",
+                bellCount: 2,
+                announcementKey: "masuk_istirahat_1",
+                showOnDays: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+            },
+
+            // PROGRAM MBG (MAKANAN BERGIZI GRATIS) - SENIN S.D JUMAT
+            {
+                time: "11:20",
+                desc: "Program MBG (Makanan Bergizi Gratis) - Pembagian & Makan Bersama serta Pengumpulan Ompreng",
+                bellType: "extra_long_bell",
+                bellCount: 2,
+                announcementKey: "mbg_mulai",
+                showOnDays: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]
+            },
+            {
+                time: "11:45",
+                desc: "Selesai Program MBG - Pengumpulan & Pengikatan Ompreng (1 Ikat 10 Ompreng) Serta Lanjut Sholat Zuhur / Jumat",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "mbg_selesai",
+                showOnDays: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]
+            },
+
+            // ISOMA ZUHUR / JUMAT
+            {
+                time: "11:45",
+                desc: "Istirahat & Sholat Zuhur Berjamaah bagi yang Muslim",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "sholat_zuhur",
+                showOnDays: ["Senin", "Selasa", "Rabu", "Kamis", "Sabtu"]
+            },
+            {
+                time: "11:45",
+                desc: "Istirahat & Sholat Jumat Berjamaah bagi yang Muslim (Khusus Hari Jumat)",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "sholat_jumat",
+                showOnDays: ["Jumat"]
+            },
+            {
+                time: "13:00",
+                desc: "Masuk Kembali ke Bengkel (Selesai Istirahat Zuhur)",
+                bellType: "extra_long_bell",
+                bellCount: 2,
+                announcementKey: "masuk_kembali_2",
+                showOnDays: ["Senin", "Selasa", "Rabu", "Kamis", "Sabtu"]
+            },
+            {
+                time: "13:40",
+                desc: "Selesai Sholat Jumat, Masuk Kembali ke Bengkel TKR (Khusus Hari Jumat)",
+                bellType: "extra_long_bell",
+                bellCount: 2,
+                announcementKey: "masuk_kembali_jumat",
+                showOnDays: ["Jumat"]
+            },
+
+            // SELASA, RABU, KAMIS, SABTU SORE
+            {
+                time: "15:30",
+                desc: "Persiapan Piket Bengkel",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "piket",
+                showOnDays: ["Selasa", "Rabu", "Kamis", "Sabtu"]
+            },
+            {
+                time: "15:40",
+                desc: "Waktu Pulang Siswa",
+                bellType: "extra_long_bell",
+                bellCount: 3,
+                announcementKey: "pulang",
+                showOnDays: ["Selasa", "Rabu", "Kamis", "Sabtu"]
+            },
+
+            // SENIN & JUMAT SORE
+            {
+                time: "15:35",
+                desc: "Istirahat & Sholat Ashar Berjamaah (Senin & Jumat)",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "sholat_ashar",
+                showOnDays: ["Senin", "Jumat"]
+            },
+            {
+                time: "16:00",
+                desc: "Selesai Istirahat, Masuk Kembali (Senin & Jumat)",
+                bellType: "extra_long_bell",
+                bellCount: 2,
+                announcementKey: "masuk_kembali_3",
+                showOnDays: ["Senin", "Jumat"]
+            },
+            {
+                time: "16:20",
+                desc: "Persiapan Piket Bengkel (Senin & Jumat)",
+                bellType: "long_bell",
+                bellCount: 2,
+                announcementKey: "piket",
+                showOnDays: ["Senin", "Jumat"]
+            },
+            {
+                time: "16:35",
+                desc: "Waktu Pulang Siswa (Senin & Jumat)",
+                bellType: "extra_long_bell",
+                bellCount: 3,
+                announcementKey: "pulang",
+                showOnDays: ["Senin", "Jumat"]
+            }
+        ];
+
+        // Initialize AudioContext on first gesture if restricted
+        function initAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            document.getElementById('enableAudioBtn').classList.add('hidden');
+        }
+
+        // Web Audio API Bell Sound Generator
+        function playBell(type = "normal_bell", count = 1, callback = null) {
+            initAudioContext();
+
+            let index = 0;
+            let duration = 1.2;
+            let interval = 1600;
+
+            if (type === "extra_long_bell") {
+                duration = 5.0; // 5 Seconds metallic ring
+                interval = 5600;
+            } else if (type === "long_bell") {
+                duration = 2.5;
+                interval = 3000;
+            }
+
+            function ring() {
+                if (index < count) {
+                    const now = audioCtx.currentTime;
+                    const vol = parseFloat(document.getElementById("volumeSlider").value);
+
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const osc3 = audioCtx.createOscillator();
+                    
+                    const lfo = audioCtx.createOscillator();
+                    const lfoGain = audioCtx.createGain();
+                    
+                    const bellGain = audioCtx.createGain();
+                    const mainGain = audioCtx.createGain();
+
+                    osc1.connect(bellGain);
+                    osc2.connect(bellGain);
+                    osc3.connect(bellGain);
+
+                    lfo.connect(lfoGain);
+                    lfoGain.connect(bellGain.gain);
+                    bellGain.connect(mainGain);
+                    mainGain.connect(audioCtx.destination);
+
+                    // Metallic frequency harmonics
+                    osc1.type = "sine";
+                    osc1.frequency.setValueAtTime(1050, now);
+                    osc2.type = "sine";
+                    osc2.frequency.setValueAtTime(1380, now);
+                    osc3.type = "triangle";
+                    osc3.frequency.setValueAtTime(1750, now);
+
+                    // LFO 18 Hz vibration modulation
+                    lfo.type = "sine";
+                    lfo.frequency.setValueAtTime(18, now);
+                    lfoGain.gain.setValueAtTime(0.8, now);
+
+                    bellGain.gain.setValueAtTime(0.3, now);
+
+                    mainGain.gain.setValueAtTime(vol, now);
+                    mainGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc3.start(now);
+                    lfo.start(now);
+
+                    osc1.stop(now + duration);
+                    osc2.stop(now + duration);
+                    osc3.stop(now + duration);
+                    lfo.stop(now + duration);
+
+                    index++;
+                    setTimeout(ring, interval);
+                } else {
+                    if (callback) {
+                        setTimeout(callback, 600);
+                    }
+                }
+            }
+            ring();
+        }
+
+        // Multilingual TTS Speech Engine
+        function speakTexts(speechScripts, callback = null) {
+            if (synth.speaking) {
+                synth.cancel();
+            }
+
+            let index = 0;
+            const vol = parseFloat(document.getElementById("volumeSlider").value);
+
+            function speakNext() {
+                if (index < speechScripts.length) {
+                    const textItem = speechScripts[index];
+                    const utterance = new SpeechSynthesisUtterance(textItem.text);
+                    utterance.lang = textItem.lang;
+                    utterance.volume = vol;
+                    utterance.rate = textItem.lang.startsWith("id") ? 0.92 : 0.88; 
+
+                    const voices = synth.getVoices();
+                    let matchedVoice = null;
+                    
+                    if (textItem.lang.startsWith("id")) {
+                        matchedVoice = voices.find(v => v.lang.startsWith("id-ID") || v.lang.includes("id") || v.name.includes("Indonesian"));
+                    } else {
+                        matchedVoice = voices.find(v => v.lang.startsWith("en-") || v.name.includes("Google US English") || v.name.includes("English"));
+                    }
+
+                    if (matchedVoice) {
+                        utterance.voice = matchedVoice;
+                    }
+
+                    utterance.onend = () => {
+                        index++;
+                        setTimeout(speakNext, 400);
+                    };
+
+                    utterance.onerror = () => {
+                        index++;
+                        setTimeout(speakNext, 400);
+                    };
+
+                    synth.speak(utterance);
+                } else {
+                    if (callback) callback();
+                }
+            }
+            speakNext();
+        }
+
+        // Script definition lookup for speech announcements
+        function getSpeechScripts(key, dayName) {
+            const piketInfo = piketSchedule[dayName] || { kelas: "Tidak ada", guru: "Tidak ada", petugasMBG: "Tidak ada" };
+            let scripts = [];
+            
+            switch (key) {
+                case "mbg_mulai": {
+                    const idText = `Diinfokan kepada seluruh siswa dan siswi Jurusan Teknik Kendaraan Ringan, saat ini dimulai Program M B G, Makanan Bergizi Gratis. Diharapkan setelah selesai makan, untuk mengumpulkan kembali ompreng sesuai jumlahnya, yaitu satu ikat berjumlah sepuluh ompreng dan diikat dengan rapi. Khusus hari ini, tugas pengumpulan ompreng dilaksanakan oleh siswa kelas ${piketInfo.petugasMBG}. Terima kasih.`;
+                    const enText = `Attention to all Light Vehicle Engineering students, the Free Nutritious Meal program is starting now. Please return and tie the meal boxes neatly, 10 pieces per bundle after eating. Today duty is assigned to class ${piketInfo.petugasMBG}. Thank you.`;
+                    
+                    // Diinfokan 3x (2x Bahasa Indonesia, 1x Bahasa Inggris)
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "mbg_selesai": {
+                    const idText = `Diinfokan kepada seluruh siswa, waktu program M B G telah selesai. Diharapkan untuk siswa kelas bertugas ${piketInfo.petugasMBG} agar segera memastikan semua ompreng terkumpul rapi 10 ompreng per ikat. Dan bagi seluruh siswa Muslim agar melanjutkan ke persiapan Sholat Zuhur berjamaah. Terima kasih.`;
+                    const enText = "Attention, the Free Nutritious Meal time has ended. Duty students please make sure all meal boxes are collected properly 10 pieces per bundle, and Muslim students proceed to Zuhr prayer. Thank you.";
+                    
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "upacara_senin": {
+                    const idText = "Assalamualaikum warahmatullahi wabarakatuh. Diinfokan untuk siswa dan siswi jurusan Teknik Kendaraan Ringan agar segera berkumpul di lapangan untuk melaksanakan kegiatan Upacara Bendera. Terima kasih.";
+                    const enText = "Attention to all students of the Light Vehicle Engineering major, please gather in the field immediately to perform the Flag Ceremony. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_5min": {
+                    scripts = [
+                        { text: "Perhatian, masuk bengkel T K R akan segera dimulai dalam waktu lima menit. Terima kasih.", lang: "id-ID" },
+                        { text: "Attention, the T K R workshop session will begin in five minutes. Thank you.", lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_bengkel": {
+                    scripts = [
+                        { text: "Waktu masuk bengkel T K R SMK Karya Bahana Mandiri berbunyi. Terima kasih.", lang: "id-ID" },
+                        { text: "The entrance bell for the Light Vehicle Engineering workshop of S M K Karya Bahana Mandiri has rung. Thank you.", lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_bengkel_senin": {
+                    const idText = "Assalamualaikum warahmatullahi wabarakatuh. Diinfokan untuk siswa dan siswi jurusan Teknik Kendaraan Ringan, bel tanda masuk sudah berbunyi. Agar segera masuk ke dalam area bengkel Teknik Kendaraan Ringan dengan tertib dan rapi. Pintu akan tertutup dalam waktu toleransi 5 menit. Terima kasih.";
+                    const enText = "Attention to all students of the Light Vehicle Engineering major, the entrance bell has rung. Please enter the Light Vehicle Engineering workshop area in an orderly and neat manner. The doors will be closed within a five-minute tolerance. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "istirahat_1": {
+                    const idText = "Diinfokan untuk siswa dan siswi Jurusan Teknik Kendaraan Ringan, waktunya Istirahat. Bagi yang membawa makanan, jajanan, dan sejenisnya, untuk selalu menjaga kebersihan area dalam bengkel dan luar bengkel dengan rapi. Terima kasih.";
+                    const enText = "Attention to all students of the Light Vehicle Engineering major, it is break time. For those who bring food or snacks, please always maintain the cleanliness inside and outside the workshop. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_istirahat_1": {
+                    const idText = "Waktu istirahat telah usai. Silakan masuk kembali ke dalam bengkel T K R. Pintu bengkel akan tertutup kembali dalam waktu toleransi 5 menit. Segera rapihkan dan bersihkan sisa makanan, botol plastik, dan sejenisnya untuk dibuang ke dalam tempat sampah. Terima kasih.";
+                    const enText = "Break time is over. Please return to the Light Vehicle Engineering workshop. Workshop doors will close within a 5-minute tolerance. Please clean up any food waste or plastic bottles and dispose of them in the trash bins. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "sholat_zuhur": {
+                    const idText = "Diinfokan untuk siswa dan siswi Jurusan Teknik Kendaraan Ringan, waktunya Istirahat dan Sholat Zuhur berjamaah bagi yang Muslim. Terima kasih.";
+                    const enText = "Attention to all students, it is break time and Zuhr prayer time for Muslim students. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "sholat_jumat": {
+                    const idText = "Diinfokan untuk siswa dan siswi Jurusan Teknik Kendaraan Ringan, waktunya Istirahat dan persiapan Sholat Jumat berjamaah bagi laki-laki Muslim. Terima kasih.";
+                    const enText = "Attention to all students, it is break time and preparation for Friday Prayer. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_kembali_2": {
+                    const idText = "Waktu istirahat Zuhur telah usai. Silakan siswa dan siswi masuk kembali ke area bengkel T K R dengan tertib. Terima kasih.";
+                    const enText = "Zuhr break time is over. Please return to the T K R workshop area orderly. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_kembali_jumat": {
+                    const idText = "Kegiatan Sholat Jumat telah selesai. Silakan siswa masuk kembali ke bengkel T K R untuk melanjutkan kegiatan. Terima kasih.";
+                    const enText = "Friday prayer is completed. Please return to the workshop to resume activities. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "sholat_ashar": {
+                    const idText = "Waktunya Istirahat dan Sholat Ashar berjamaah bagi yang Muslim. Terima kasih.";
+                    const enText = "It is break time and Asr prayer time for Muslim students. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "masuk_kembali_3": {
+                    const idText = "Selesai istirahat Ashar, silakan masuk kembali ke area bengkel T K R. Terima kasih.";
+                    const enText = "Asr break is over, please return to the workshop area. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "piket": {
+                    const idText = `Diinfokan untuk siswa piket hari ini, kelas ${piketInfo.kelas}, didampingi instruktur ${piketInfo.guru}, agar segera melaksanakan tugas kebersihan bengkel, merapikan peralatan ke toolboard, dan membuang sampah. Terima kasih.`;
+                    const enText = "Attention to today's duty classes, please carry out the workshop cleaning duty and organize the toolboard properly. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                case "pulang": {
+                    const idText = "Kegiatan pembelajaran di Bengkel T K R telah selesai. Selamat pulang ke rumah masing-masing, tetap jaga keselamatan di jalan. Terima kasih.";
+                    const enText = "The learning session in T K R workshop is over. Have a safe trip home. Thank you.";
+                    scripts = [
+                        { text: idText, lang: "id-ID" },
+                        { text: enText, lang: "en-US" }
+                    ];
+                    break;
+                }
+                default: {
+                    scripts = [
+                        { text: "Pemberitahuan bel bengkel T K R SMK Karya Bahana Mandiri.", lang: "id-ID" }
+                    ];
+                }
+            }
+            return scripts;
+        }
+
+        // Render Schedule Table based on day filter
+        function renderScheduleTable(selectedDay) {
+            const tbody = document.getElementById("scheduleTableBody");
+            tbody.innerHTML = "";
+
+            const filteredItems = timeSchedule.filter(item => item.showOnDays.includes(selectedDay));
+
+            if (filteredItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-slate-500">Tidak ada jadwal bel untuk hari ${selectedDay}.</td></tr>`;
+                return;
+            }
+
+            filteredItems.forEach((item) => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-800/40 transition border-b border-slate-800/40";
+                tr.setAttribute("data-time", item.time);
+
+                let bellBadge = "";
+                if (item.bellType === "extra_long_bell") {
+                    bellBadge = `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] px-2 py-0.5 rounded font-bold">Kring Super (${item.bellCount}x)</span>`;
+                } else if (item.bellType === "long_bell") {
+                    bellBadge = `<span class="bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] px-2 py-0.5 rounded font-bold">Kring Sedang (${item.bellCount}x)</span>`;
+                } else {
+                    bellBadge = `<span class="bg-slate-700 text-slate-300 text-[10px] px-2 py-0.5 rounded font-bold">Kring Pendek (${item.bellCount}x)</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-digital text-blue-400 font-bold text-sm tracking-wide whitespace-nowrap">
+                        <i class="fa-solid fa-clock text-[10px] mr-1 text-slate-500"></i> ${item.time} WIB
+                    </td>
+                    <td class="py-3 px-4">${bellBadge}</td>
+                    <td class="py-3 px-4 text-slate-300 leading-relaxed">${item.desc}</td>
+                    <td class="py-3 px-4 text-center whitespace-nowrap">
+                        <button onclick="executeFullTrigger('${item.bellType}', ${item.bellCount}, '${item.announcementKey}', '${selectedDay}', '${item.time} WIB - ${item.desc}', 'Uji Tabel')" class="bg-blue-600/80 hover:bg-blue-500 text-white text-[11px] px-2.5 py-1 rounded-lg border border-blue-400/30 transition shadow active:scale-95">
+                            <i class="fa-solid fa-play text-[9px] mr-1"></i> Tes Slot
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Update Duty (Piket) Widget display
+        function updatePiketWidget(dayName) {
+            const piketData = piketSchedule[dayName] || piketSchedule["Minggu"];
+            document.getElementById("piketDayHeader").innerText = dayName;
+
+            if (dayName === "Minggu") {
+                document.getElementById("noPiketAlert").classList.remove("hidden");
+                document.getElementById("piketContent").classList.add("hidden");
+            } else {
+                document.getElementById("noPiketAlert").classList.add("hidden");
+                document.getElementById("piketContent").classList.remove("hidden");
+                document.getElementById("piketKelas").innerText = piketData.kelas;
+                document.getElementById("piketGuruName").innerText = piketData.guru;
+            }
+        }
+
+        // Add Log Item to Log History Viewer
+        function addLogEntry(timeStr, label, mode = "Otomatis") {
+            const container = document.getElementById("bellLogs");
+            if (container.children.length === 1 && container.children[0].tagName === 'DIV' && container.children[0].innerText.includes("Belum ada")) {
+                container.innerHTML = "";
+            }
+
+            const logDiv = document.createElement("div");
+            logDiv.className = "bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between text-[11px] animate-fadeIn";
+
+            const modeBadge = mode === "Otomatis" 
+                ? `<span class="bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">OTOMATIS</span>`
+                : `<span class="bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded text-[9px] font-bold">MANUAL</span>`;
+
+            logDiv.innerHTML = `
+                <div class="flex items-center gap-2 overflow-hidden mr-2">
+                    <i class="fa-solid fa-volume-low text-blue-400"></i>
+                    <span class="text-slate-300 truncate">${label}</span>
+                </div>
+                <div class="flex items-center gap-2 whitespace-nowrap">
+                    ${modeBadge}
+                    <span class="font-mono text-slate-500">${timeStr}</span>
+                </div>
+            `;
+
+            container.prepend(logDiv);
+        }
+
+        function clearLogs() {
+            document.getElementById("bellLogs").innerHTML = `<div class="text-slate-500 text-center py-8 italic">Belum ada riwayat bunyi bel.</div>`;
+        }
+
+        // Show Visual Notification Toast
+        function showToast(title, message) {
+            const toast = document.getElementById("toastNotification");
+            document.getElementById("toastTitle").innerText = title;
+            document.getElementById("toastMessage").innerText = message;
+
+            toast.classList.remove("translate-y-20", "opacity-0", "pointer-events-none");
+            toast.classList.add("translate-y-0", "opacity-100");
+
+            setTimeout(() => {
+                toast.classList.add("translate-y-20", "opacity-0", "pointer-events-none");
+                toast.classList.remove("translate-y-0", "opacity-100");
+            }, 4000);
+        }
+
+        // Full Trigger Handler (Bell sound followed by Spoken Announcement)
+        function executeFullTrigger(bellType, bellCount, announcementKey, dayName, logLabel, mode = "Otomatis") {
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+
+            showToast("Bel & Pengumuman Aktif", logLabel);
+            addLogEntry(timeStr, logLabel, mode);
+
+            playBell(bellType, bellCount, () => {
+                const scripts = getSpeechScripts(announcementKey, dayName);
+                speakTexts(scripts);
+            });
+        }
+
+        // Manual Test Triggers
+        function triggerBellTest(type, count) {
+            initAudioContext();
+            const typeText = type === 'extra_long_bell' ? 'Super (5s)' : (type === 'long_bell' ? 'Sedang (2.5s)' : 'Pendek (1.2s)');
+            showToast("Uji Bel Manual", `Memutar bel kring ${typeText} ${count}x`);
+            const now = new Date().toTimeString().split(' ')[0];
+            addLogEntry(now, `Uji Bel Kring ${typeText} ${count}x`, "Manual");
+            playBell(type, count);
+        }
+
+        function triggerAnnounceTest(key) {
+            initAudioContext();
+            const filterDay = document.getElementById("scheduleDayFilter").value;
+            const scripts = getSpeechScripts(key, filterDay);
+            showToast("Uji Pengumuman Suara", `Memutar pengumuman [${key}]`);
+            const now = new Date().toTimeString().split(' ')[0];
+            addLogEntry(now, `Uji Suara Pengumuman (${key})`, "Manual");
+            speakTexts(scripts);
+        }
+
+        function updateVolumeLabel() {
+            const val = document.getElementById("volumeSlider").value;
+            document.getElementById("volumeValue").innerText = Math.round(val * 100) + "%";
+            const icon = document.getElementById("volumeIcon");
+            if (val == 0) {
+                icon.className = "fa-solid fa-volume-xmark text-slate-500 text-xs";
+            } else if (val < 0.5) {
+                icon.className = "fa-solid fa-volume-low text-slate-400 text-xs";
+            } else {
+                icon.className = "fa-solid fa-volume-high text-slate-400 text-xs";
+            }
+        }
+
+        function onDayFilterChange() {
+            const selectedDay = document.getElementById("scheduleDayFilter").value;
+            renderScheduleTable(selectedDay);
+            updatePiketWidget(selectedDay);
+        }
+
+        // Real-time Clock Loop and Automated Schedule Checker
+        function startRealtimeClock() {
+            const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+            const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+            function tick() {
+                const now = new Date();
+                const dayIndex = now.getDay();
+                const currentDay = dayNames[dayIndex];
+
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const currentTimeHHMM = `${hours}:${minutes}`;
+
+                // Update UI Clock
+                document.getElementById("liveClock").innerText = `${hours}:${minutes}:${seconds}`;
+                document.getElementById("liveDate").innerText = `${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+                document.getElementById("currentDayName").innerText = currentDay;
+
+                // Automated Schedule Trigger Check (Triggers at second 00 of target minute)
+                if (now.getSeconds() === 0 && now.getMinutes() !== lastTriggeredMinute) {
+                    lastTriggeredMinute = now.getMinutes();
+
+                    // Find matching task for current day and time
+                    const matchTask = timeSchedule.find(item => item.time === currentTimeHHMM && item.showOnDays.includes(currentDay));
+
+                    if (matchTask) {
+                        executeFullTrigger(matchTask.bellType, matchTask.bellCount, matchTask.announcementKey, currentDay, `${currentTimeHHMM} - ${matchTask.desc}`, "Otomatis");
+                    }
+                }
+
+                // Calculate Next Upcoming Bell
+                updateNextBellInfo(currentDay, currentTimeHHMM);
+            }
+
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        function updateNextBellInfo(currentDay, currentTimeHHMM) {
+            const todayTasks = timeSchedule.filter(item => item.showOnDays.includes(currentDay));
+            const upcoming = todayTasks.find(item => item.time > currentTimeHHMM);
+
+            const nextBellText = document.getElementById("nextBellText");
+            if (upcoming) {
+                nextBellText.innerText = `${upcoming.time} WIB (${upcoming.announcementKey})`;
+            } else {
+                nextBellText.innerText = "Selesai untuk hari ini";
+            }
+        }
+
+        // Initialization on Window Load
+        window.onload = function() {
+            const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+            const today = dayNames[new Date().getDay()];
+            
+            // Set default filter to today (or Senin if Sunday)
+            const initialDay = today === "Minggu" ? "Senin" : today;
+            document.getElementById("scheduleDayFilter").value = initialDay;
+            
+            renderScheduleTable(initialDay);
+            updatePiketWidget(initialDay);
+            startRealtimeClock();
+
+            // Handle Web Speech API Voice Preloading
+            if (speechSynthesis.onvoiceschanged !== undefined) {
+                speechSynthesis.onvoiceschanged = () => {
+                    synth.getVoices();
+                };
+            }
+
+            // Show audio enable button on browsers that require initial user gesture
+            document.addEventListener('click', function unlockAudio() {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }, { once: true });
+        };
+    </script>
+</body>
+</html>
